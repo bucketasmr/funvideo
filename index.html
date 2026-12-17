@@ -204,18 +204,17 @@
   </div>
 
   <div class="stream-box">
-    <span class="stream-url" id="directStreamUrl">Ссылка на поток пока не выбрана</span>
+    <span class="stream-url" id="directStreamUrl">http://192.168.3.126:8080/Kaskader.2024.AMZN.WEB-DLRip.AVC.mkv</span>
     <button type="button" class="success" onclick="copyStreamUrl()" id="copyStreamBtn">Копировать ссылку потока</button>
   </div>
 
   <div class="meta">
-    <span id="currentFileLabel">Файл не выбран</span>
+    <span id="currentFileLabel">Файл: Kaskader.2024.AMZN.WEB-DLRip.AVC.mkv</span>
     <span id="streamInfo">Range 206 включён</span>
   </div>
 
   <div class="hint">
-    <b>Как работает связка:</b> страница открывается по вашей ссылке с GitHub, автоматически запрашивает список видеофайлов (включая <code>.mkv</code>) с вашего запущенного сервера и подставляет поток.<br>
-    Если Safari не воспроизводит <code>.mkv</code> или нет звука — нажмите <b>«Копировать ссылку потока»</b> и вставьте её в <b>VLC</b> или <b>Infuse</b> (Сеть → Открыть сетевой поток). Если Safari блокирует запрос с HTTPS-страницы к локальному <code>http://</code> — проверьте настройки HTTP в Safari.
+    <b>Как работает связка:</b> страница открывается по вашей ссылке с GitHub, а ссылка для копирования всегда формируется в чистом виде <code>http://192.168.3.126:8080/имя_файла.mkv</code> — нажмите <b>«Копировать ссылку потока»</b> и вставьте её в плеер на iPhone.
   </div>
 
   <div class="console-box">
@@ -245,7 +244,7 @@
     const copyBtn = document.getElementById("copyBtn");
     const copyStreamBtn = document.getElementById("copyStreamBtn");
 
-    let currentStreamUrl = "";
+    let currentStreamUrl = `${DEFAULT_SERVER}/${DEFAULT_FILE}`;
     const logs = [];
 
     function log(level, msg) {
@@ -293,12 +292,9 @@
     }
 
     function copyStreamUrl() {
-      if (!currentStreamUrl) {
-        log("warn", "Нет активной ссылки потока для копирования");
-        return;
-      }
-      writeClipboard(currentStreamUrl, copyStreamBtn, "Ссылка скопирована");
-      log("info", `Скопирована ссылка потока: ${currentStreamUrl}`);
+      const urlToCopy = currentStreamUrl || buildFileUrl(manualPath.value || DEFAULT_FILE);
+      writeClipboard(urlToCopy, copyStreamBtn, "Ссылка скопирована");
+      log("info", `Скопирована ссылка потока: ${urlToCopy}`);
     }
 
     function getBaseServerUrl() {
@@ -317,19 +313,40 @@
       return val;
     }
 
+    function encodePathKeepSafe(relPath) {
+      return relPath
+        .split("/")
+        .filter(Boolean)
+        .map(part => encodeURIComponent(part).replace(/%2E/gi, "."))
+        .join("/");
+    }
+
     function buildFileUrl(relFile) {
       const base = getBaseServerUrl();
       const clean = relFile.trim().replace(/^\/+|\\+/g, "").replace(/\\/g, "/");
-      return base + "/" + clean.split("/").map(encodeURIComponent).join("/");
+      return `${base}/${encodePathKeepSafe(clean)}`;
     }
 
-    function playUrl(url, label) {
-      if (!url) return;
-      currentStreamUrl = url;
-      directStreamUrlEl.textContent = url;
+    function normalizeStreamUrl(rawUrl, fallbackFile) {
+      const base = getBaseServerUrl();
+      if (!rawUrl) return buildFileUrl(fallbackFile || DEFAULT_FILE);
+      try {
+        const u = new URL(rawUrl, base);
+        const decodedPath = decodeURIComponent(u.pathname).replace(/^\/+/, "");
+        return `${u.origin}/${encodePathKeepSafe(decodedPath)}`;
+      } catch {
+        return buildFileUrl(fallbackFile || DEFAULT_FILE);
+      }
+    }
+
+    function playUrl(url, label, startPlayback = true) {
+      const cleanUrl = normalizeStreamUrl(url, manualPath.value || DEFAULT_FILE);
+      currentStreamUrl = cleanUrl;
+      directStreamUrlEl.textContent = cleanUrl;
       currentFileLabel.textContent = `Файл: ${label}`;
-      log("req", `Подключение видеопотока: ${url}`);
-      videoPlayer.src = url;
+      if (!startPlayback) return;
+      log("req", `Подключение видеопотока: ${cleanUrl}`);
+      videoPlayer.src = cleanUrl;
       videoPlayer.load();
       videoPlayer.play().catch(err => {
         log("warn", `Нажмите Play на видео для старта: ${err.message}`);
@@ -339,16 +356,14 @@
     function playSelected() {
       const opt = fileSelect.options[fileSelect.selectedIndex];
       if (!opt || !opt.value) return;
-      playUrl(opt.value, opt.textContent);
+      const fileName = opt.dataset.filename || opt.textContent;
+      manualPath.value = fileName;
+      playUrl(opt.value, opt.textContent, true);
     }
 
     function playManual() {
-      const raw = manualPath.value.trim();
-      if (!raw) {
-        log("warn", "Укажите имя файла");
-        return;
-      }
-      playUrl(buildFileUrl(raw), raw);
+      const raw = manualPath.value.trim() || DEFAULT_FILE;
+      playUrl(buildFileUrl(raw), raw, true);
     }
 
     async function loadFileList() {
@@ -367,22 +382,24 @@
           const fallbackUrl = buildFileUrl(DEFAULT_FILE);
           const opt = document.createElement("option");
           opt.value = fallbackUrl;
+          opt.dataset.filename = DEFAULT_FILE;
           opt.textContent = `${DEFAULT_FILE} (по умолчанию)`;
           fileSelect.appendChild(opt);
-          playUrl(fallbackUrl, opt.textContent);
+          playUrl(fallbackUrl, opt.textContent, false);
           return;
         }
 
         files.forEach((f, idx) => {
-          const fullUrl = f.url.startsWith("http") ? f.url : `${base}${f.url}`;
+          const fullUrl = normalizeStreamUrl(f.url, f.name);
           const opt = document.createElement("option");
           opt.value = fullUrl;
+          opt.dataset.filename = f.name;
           opt.textContent = `${f.name} (${f.size_mb} МБ)`;
           fileSelect.appendChild(opt);
           if (idx === 0) {
             opt.selected = true;
             manualPath.value = f.name;
-            playUrl(fullUrl, opt.textContent);
+            playUrl(fullUrl, opt.textContent, false);
           }
         });
       } catch (e) {
@@ -391,11 +408,10 @@
         fileSelect.innerHTML = "";
         const opt = document.createElement("option");
         opt.value = fallbackUrl;
+        opt.dataset.filename = DEFAULT_FILE;
         opt.textContent = `${DEFAULT_FILE} (резервная ссылка)`;
         fileSelect.appendChild(opt);
-        currentStreamUrl = fallbackUrl;
-        directStreamUrlEl.textContent = fallbackUrl;
-        currentFileLabel.textContent = `Файл: ${DEFAULT_FILE}`;
+        playUrl(fallbackUrl, DEFAULT_FILE, false);
       }
     }
 
@@ -405,11 +421,12 @@
 
     videoPlayer.addEventListener("error", () => {
       const err = videoPlayer.error;
-      log("err", `Плеер браузера не смог воспроизвести файл (код ${err ? err.code : "?"}). Нажмите «Копировать ссылку потока» и откройте в VLC или Infuse.`);
+      log("err", `Плеер браузера не смог воспроизвести файл (код ${err ? err.code : "?"}). Нажмите «Копировать ссылку потока» и откройте в плеере.`);
     });
 
     log("info", `Браузер: ${navigator.userAgent}`);
     getBaseServerUrl();
+    playUrl(buildFileUrl(DEFAULT_FILE), DEFAULT_FILE, false);
     loadFileList();
   </script>
 </body>

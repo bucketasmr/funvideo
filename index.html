@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Просмотр из D:\Games</title>
+  <title>Плеер — D:\Games</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -38,7 +38,7 @@
     }
     select, input[type="text"] {
       flex: 1;
-      min-width: 220px;
+      min-width: 200px;
       padding: 10px 12px;
       border-radius: 8px;
       border: 1px solid #444;
@@ -60,6 +60,10 @@
       border-color: #0a84ff;
       font-weight: 600;
     }
+    button.success {
+      background: #1f6feb;
+      border-color: #388bfd;
+    }
     .player-wrap {
       width: 100%;
       max-width: 960px;
@@ -75,10 +79,31 @@
       display: block;
       background: #000;
     }
-    .meta {
+    .stream-box {
       width: 100%;
       max-width: 960px;
       margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #18181c;
+      border: 1px solid #2d2d35;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .stream-url {
+      flex: 1;
+      min-width: 180px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      color: #93c5fd;
+      word-break: break-all;
+    }
+    .meta {
+      width: 100%;
+      max-width: 960px;
+      margin-top: 8px;
       font-size: 13px;
       color: #a1a1aa;
       display: flex;
@@ -147,30 +172,30 @@
   </style>
 </head>
 <body>
-  <h1>Локальный плеер — папка D:\Games</h1>
+  <h1>Плеер для папки D:\Games (GitHub + Локальный сервер)</h1>
 
   <div class="panel">
     <div class="row" style="margin-bottom: 10px;">
       <input
         type="text"
         id="serverInput"
-        placeholder="Адрес сервера, например: http://192.168.3.126:8080"
+        placeholder="Сервер, например: http://192.168.3.126:8080"
       />
-      <button type="button" onclick="loadFileList()">Подключиться и обновить</button>
+      <button type="button" onclick="loadFileList()">Обновить список</button>
     </div>
     <div class="row" style="margin-bottom: 10px;">
       <select id="fileSelect" onchange="playSelected()">
-        <option value="">Загрузка списка файлов...</option>
+        <option value="">Поиск видеофайлов...</option>
       </select>
-      <button type="button" onclick="loadFileList()">Обновить список</button>
     </div>
     <div class="row">
       <input
         type="text"
         id="manualPath"
-        placeholder="Или введите имя файла из D:\Games, например: film.mkv"
+        placeholder="Имя файла, например: Kaskader.2024.AMZN.WEB-DLRip.AVC.mkv"
+        value="Kaskader.2024.AMZN.WEB-DLRip.AVC.mkv"
       />
-      <button type="button" class="primary" onclick="playManual()">Открыть файл</button>
+      <button type="button" class="primary" onclick="playManual()">Открыть</button>
     </div>
   </div>
 
@@ -178,21 +203,26 @@
     <video id="videoPlayer" controls playsinline preload="metadata"></video>
   </div>
 
+  <div class="stream-box">
+    <span class="stream-url" id="directStreamUrl">Ссылка на поток пока не выбрана</span>
+    <button type="button" class="success" onclick="copyStreamUrl()" id="copyStreamBtn">Копировать ссылку потока</button>
+  </div>
+
   <div class="meta">
     <span id="currentFileLabel">Файл не выбран</span>
-    <span id="streamInfo">Поток: локальный HTTP</span>
+    <span id="streamInfo">Range 206 включён</span>
   </div>
 
   <div class="hint">
-    Если Safari пишет ошибку про <b>HTTP</b>: на iPhone откройте <b>Настройки → Приложения → Safari → Дополнительно → Только HTTPS</b> (название может отличаться в зависимости от версии iOS) и отключите принудительный HTTPS.<br>
-    Если файл <code>.mkv</code> не играет в Safari или нет звука — скопируйте ссылку потока из консоли и откройте в <b>VLC</b> или <b>Infuse</b>.
+    <b>Как работает связка:</b> страница открывается по вашей ссылке с GitHub, автоматически запрашивает список видеофайлов (включая <code>.mkv</code>) с вашего запущенного сервера и подставляет поток.<br>
+    Если Safari не воспроизводит <code>.mkv</code> или нет звука — нажмите <b>«Копировать ссылку потока»</b> и вставьте её в <b>VLC</b> или <b>Infuse</b> (Сеть → Открыть сетевой поток). Если Safari блокирует запрос с HTTPS-страницы к локальному <code>http://</code> — проверьте настройки HTTP в Safari.
   </div>
 
   <div class="console-box">
     <div class="console-header">
       <span class="console-title">Консоль событий</span>
       <div class="console-actions">
-        <button type="button" onclick="copyLogs()" id="copyBtn">Копировать</button>
+        <button type="button" onclick="copyLogs()" id="copyBtn">Копировать лог</button>
         <button type="button" onclick="clearLogs()">Очистить</button>
         <button type="button" onclick="toggleConsole()" id="toggleBtn">Скрыть</button>
       </div>
@@ -201,14 +231,21 @@
   </div>
 
   <script>
+    const DEFAULT_SERVER = "http://192.168.3.126:8080";
+    const DEFAULT_FILE = "Kaskader.2024.AMZN.WEB-DLRip.AVC.mkv";
+
     const serverInput = document.getElementById("serverInput");
     const fileSelect = document.getElementById("fileSelect");
     const manualPath = document.getElementById("manualPath");
     const videoPlayer = document.getElementById("videoPlayer");
+    const directStreamUrlEl = document.getElementById("directStreamUrl");
     const currentFileLabel = document.getElementById("currentFileLabel");
     const consoleOutput = document.getElementById("consoleOutput");
     const toggleBtn = document.getElementById("toggleBtn");
     const copyBtn = document.getElementById("copyBtn");
+    const copyStreamBtn = document.getElementById("copyStreamBtn");
+
+    let currentStreamUrl = "";
     const logs = [];
 
     function log(level, msg) {
@@ -234,8 +271,7 @@
       consoleOutput.innerHTML = "";
     }
 
-    async function copyLogs() {
-      const text = logs.join("\n");
+    async function writeClipboard(text, btnEl, labelDone) {
       if (!text) return;
       try {
         await navigator.clipboard.writeText(text);
@@ -247,24 +283,33 @@
         document.execCommand("copy");
         document.body.removeChild(ta);
       }
-      const prev = copyBtn.textContent;
-      copyBtn.textContent = "Скопировано";
-      setTimeout(() => { copyBtn.textContent = prev; }, 1500);
+      const prev = btnEl.textContent;
+      btnEl.textContent = labelDone;
+      setTimeout(() => { btnEl.textContent = prev; }, 1500);
+    }
+
+    function copyLogs() {
+      writeClipboard(logs.join("\n"), copyBtn, "Скопировано");
+    }
+
+    function copyStreamUrl() {
+      if (!currentStreamUrl) {
+        log("warn", "Нет активной ссылки потока для копирования");
+        return;
+      }
+      writeClipboard(currentStreamUrl, copyStreamBtn, "Ссылка скопирована");
+      log("info", `Скопирована ссылка потока: ${currentStreamUrl}`);
     }
 
     function getBaseServerUrl() {
       const params = new URLSearchParams(window.location.search);
-      const paramServer = params.get("server");
-      let val = serverInput.value.trim();
+      let val = serverInput.value.trim() || (params.get("server") || "").trim();
 
-      if (!val && paramServer) {
-        val = paramServer.trim();
-      }
       if (!val && window.location.protocol.startsWith("http") && !window.location.hostname.endsWith("github.io")) {
         val = window.location.origin;
       }
       if (!val) {
-        val = "http://192.168.3.126:8080";
+        val = DEFAULT_SERVER;
       }
 
       val = val.replace(/\/+$/, "");
@@ -272,14 +317,22 @@
       return val;
     }
 
+    function buildFileUrl(relFile) {
+      const base = getBaseServerUrl();
+      const clean = relFile.trim().replace(/^\/+|\\+/g, "").replace(/\\/g, "/");
+      return base + "/" + clean.split("/").map(encodeURIComponent).join("/");
+    }
+
     function playUrl(url, label) {
       if (!url) return;
-      log("req", `Подключение потока: ${url}`);
+      currentStreamUrl = url;
+      directStreamUrlEl.textContent = url;
       currentFileLabel.textContent = `Файл: ${label}`;
+      log("req", `Подключение видеопотока: ${url}`);
       videoPlayer.src = url;
       videoPlayer.load();
       videoPlayer.play().catch(err => {
-        log("warn", `Автовоспроизведение требует нажатия Play на экране: ${err.message}`);
+        log("warn", `Нажмите Play на видео для старта: ${err.message}`);
       });
     }
 
@@ -290,44 +343,35 @@
     }
 
     function playManual() {
-      const raw = manualPath.value.trim().replace(/^\/+|\\+/g, "").replace(/\\/g, "/");
+      const raw = manualPath.value.trim();
       if (!raw) {
-        log("warn", "Введите имя файла");
+        log("warn", "Укажите имя файла");
         return;
       }
-      const base = getBaseServerUrl();
-      const encoded = base + "/" + raw.split("/").map(encodeURIComponent).join("/");
-      playUrl(encoded, raw);
+      playUrl(buildFileUrl(raw), raw);
     }
 
     async function loadFileList() {
       const base = getBaseServerUrl();
       const apiUrl = `${base}/api/files`;
-      log("req", `Запрос списка видеофайлов: ${apiUrl}`);
-
-      if (window.location.protocol === "https:" && base.startsWith("http:")) {
-        log("warn", "Страница открыта по HTTPS, а сервер локальный по HTTP — Safari может заблокировать запрос.");
-      }
+      log("req", `Запрос списка файлов (.mkv, .mp4 и др.): ${apiUrl}`);
 
       try {
         const res = await fetch(apiUrl);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const files = await res.json();
-        log("info", `Найдено видеофайлов в D:\\Games: ${files.length}`);
+        log("info", `Найдено видеофайлов: ${files.length}`);
 
         fileSelect.innerHTML = "";
         if (!files.length) {
-          const emptyOpt = document.createElement("option");
-          emptyOpt.value = "";
-          emptyOpt.textContent = "Видеофайлы (.mkv, .mp4 и др.) в D:\\Games не найдены";
-          fileSelect.appendChild(emptyOpt);
+          const fallbackUrl = buildFileUrl(DEFAULT_FILE);
+          const opt = document.createElement("option");
+          opt.value = fallbackUrl;
+          opt.textContent = `${DEFAULT_FILE} (по умолчанию)`;
+          fileSelect.appendChild(opt);
+          playUrl(fallbackUrl, opt.textContent);
           return;
         }
-
-        const placeholder = document.createElement("option");
-        placeholder.value = "";
-        placeholder.textContent = "-- Выберите фильм из списка --";
-        fileSelect.appendChild(placeholder);
 
         files.forEach((f, idx) => {
           const fullUrl = f.url.startsWith("http") ? f.url : `${base}${f.url}`;
@@ -337,25 +381,34 @@
           fileSelect.appendChild(opt);
           if (idx === 0) {
             opt.selected = true;
+            manualPath.value = f.name;
             playUrl(fullUrl, opt.textContent);
           }
         });
       } catch (e) {
-        log("err", `Не удалось получить список файлов: ${e.message}`);
-        fileSelect.innerHTML = `<option value="">Ошибка загрузки с ${base} (можно ввести имя вручную)</option>`;
+        log("err", `Ошибка загрузки списка с ${base}: ${e.message}`);
+        const fallbackUrl = buildFileUrl(DEFAULT_FILE);
+        fileSelect.innerHTML = "";
+        const opt = document.createElement("option");
+        opt.value = fallbackUrl;
+        opt.textContent = `${DEFAULT_FILE} (резервная ссылка)`;
+        fileSelect.appendChild(opt);
+        currentStreamUrl = fallbackUrl;
+        directStreamUrlEl.textContent = fallbackUrl;
+        currentFileLabel.textContent = `Файл: ${DEFAULT_FILE}`;
       }
     }
 
     videoPlayer.addEventListener("loadedmetadata", () => {
-      log("info", `Метаданные загружены (${videoPlayer.videoWidth}x${videoPlayer.videoHeight}, длительность ${Math.round(videoPlayer.duration || 0)} сек)`);
+      log("info", `Видео готово (${videoPlayer.videoWidth}x${videoPlayer.videoHeight}, длительность ${Math.round(videoPlayer.duration || 0)} сек)`);
     });
 
     videoPlayer.addEventListener("error", () => {
-      const mediaErr = videoPlayer.error;
-      log("err", `Ошибка воспроизведения видео (код ${mediaErr ? mediaErr.code : "?"}). Если формат .mkv или звук AC3/DTS, откройте ссылку в VLC/Infuse.`);
+      const err = videoPlayer.error;
+      log("err", `Плеер браузера не смог воспроизвести файл (код ${err ? err.code : "?"}). Нажмите «Копировать ссылку потока» и откройте в VLC или Infuse.`);
     });
 
-    log("info", `Устройство: ${navigator.userAgent}`);
+    log("info", `Браузер: ${navigator.userAgent}`);
     getBaseServerUrl();
     loadFileList();
   </script>

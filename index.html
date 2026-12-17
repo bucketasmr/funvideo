@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Чистый плеер — Запуск по ссылке</title>
+  <title>Просмотр из D:\Games</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -21,38 +21,36 @@
       margin: 0 0 12px;
       text-align: center;
     }
-    .input-box {
+    .panel {
       width: 100%;
-      max-width: 900px;
+      max-width: 960px;
+      background: #1a1a1d;
+      border: 1px solid #2e2e34;
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 14px;
+    }
+    .row {
       display: flex;
       gap: 8px;
-      margin-bottom: 12px;
       flex-wrap: wrap;
+      align-items: center;
     }
-    input[type="text"] {
+    select, input[type="text"] {
       flex: 1;
       min-width: 220px;
-      padding: 12px;
+      padding: 10px 12px;
       border-radius: 8px;
       border: 1px solid #444;
-      background: #1c1c1e;
+      background: #121214;
       color: #fff;
       font-size: 14px;
     }
-    .buttons {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      justify-content: center;
-      margin-bottom: 12px;
-      width: 100%;
-      max-width: 900px;
-    }
     button {
       padding: 10px 14px;
-      border: 1px solid #444;
       border-radius: 8px;
-      background: #222;
+      border: 1px solid #444;
+      background: #252529;
       color: #fff;
       font-size: 14px;
       cursor: pointer;
@@ -60,58 +58,49 @@
     button.primary {
       background: #0a84ff;
       border-color: #0a84ff;
-      font-weight: 500;
-    }
-    button.active {
-      background: #30d158;
-      border-color: #30d158;
-      color: #000;
       font-weight: 600;
-    }
-    .controls {
-      width: 100%;
-      max-width: 900px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 10px;
-      font-size: 13px;
-      color: #aaa;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-    .status {
-      color: #ffd60a;
-      font-size: 13px;
-      margin-bottom: 8px;
-      text-align: center;
-      min-height: 18px;
     }
     .player-wrap {
       width: 100%;
-      max-width: 900px;
+      max-width: 960px;
       aspect-ratio: 16 / 9;
       background: #000;
-      border-radius: 10px;
+      border-radius: 12px;
       overflow: hidden;
+      border: 1px solid #2a2a2e;
     }
-    iframe {
+    video {
       width: 100%;
       height: 100%;
-      border: none;
+      display: block;
+      background: #000;
     }
-    .note {
-      max-width: 900px;
+    .meta {
+      width: 100%;
+      max-width: 960px;
+      margin-top: 10px;
+      font-size: 13px;
+      color: #a1a1aa;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .hint {
+      width: 100%;
+      max-width: 960px;
       margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #17171a;
+      color: #9ca3af;
       font-size: 12px;
-      color: #999;
-      text-align: center;
-      line-height: 1.4;
+      line-height: 1.45;
     }
     .console-box {
       width: 100%;
-      max-width: 900px;
-      margin-top: 16px;
+      max-width: 960px;
+      margin-top: 14px;
       border: 1px solid #333;
       border-radius: 10px;
       background: #161618;
@@ -135,17 +124,14 @@
     .console-actions {
       display: flex;
       gap: 6px;
-      flex-wrap: wrap;
     }
     .console-actions button {
       padding: 6px 10px;
       font-size: 12px;
-      border-radius: 6px;
     }
     .console-output {
-      margin: 0;
       padding: 10px 12px;
-      max-height: 240px;
+      max-height: 200px;
       overflow-y: auto;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       font-size: 12px;
@@ -154,272 +140,186 @@
       white-space: pre-wrap;
       word-break: break-word;
     }
-    .console-output.hidden {
-      display: none;
-    }
-    .log-warn { color: #ffd60a; }
-    .log-err { color: #ff453a; }
-    .log-req { color: #64d2ff; }
+    .console-output.hidden { display: none; }
+    .err { color: #ff453a; }
+    .req { color: #64d2ff; }
+    .warn { color: #ffd60a; }
   </style>
 </head>
 <body>
-  <h1>Чистый плеер (Песочница без попапов)</h1>
+  <h1>Локальный плеер — папка D:\Games</h1>
 
-  <div class="input-box">
-    <input
-      type="text"
-      id="urlInput"
-      placeholder="Вставьте ссылку, например: https://ag.gidonline.fun/69744_Kaskadeiru/"
-      value="https://ag.gidonline.fun/69744_Kaskadeiru/"
-    />
-    <button class="primary" onclick="parseUrl()">Открыть</button>
+  <div class="panel">
+    <div class="row" style="margin-bottom: 10px;">
+      <select id="fileSelect" onchange="playSelected()">
+        <option value="">Загрузка списка файлов...</option>
+      </select>
+      <button type="button" onclick="loadFileList()">Обновить список</button>
+    </div>
+    <div class="row">
+      <input
+        type="text"
+        id="manualPath"
+        placeholder="Или введите имя файла из D:\Games, например: movie.mp4"
+      />
+      <button type="button" class="primary" onclick="playManual()">Открыть файл</button>
+    </div>
   </div>
 
-  <div class="status" id="status"></div>
-
-  <div class="controls">
-    <label>
-      <input type="checkbox" id="sandboxToggle" checked onchange="toggleSandbox()" />
-      Песочница (блокировка всплывающей рекламы)
-    </label>
-    <span id="movieIdLabel"></span>
+  <div class="player-wrap">
+    <video id="videoPlayer" controls playsinline preload="metadata"></video>
   </div>
 
-  <div class="buttons" id="playerButtons"></div>
-
-  <div class="player-wrap" id="playerContainer">
-    <iframe
-      id="videoFrame"
-      src=""
-      allow="autoplay; fullscreen; picture-in-picture"
-      allowfullscreen
-      sandbox="allow-scripts allow-same-origin allow-presentation"
-      referrerpolicy="no-referrer">
-    </iframe>
+  <div class="meta">
+    <span id="currentFileLabel">Файл не выбран</span>
+    <span id="streamInfo">Поток: локальный HTTP</span>
   </div>
 
-  <div class="note">
-    Вставка ссылки сразу запускает <b>Плеер 1</b> и <b>Трейлер</b> по ID из адреса.<br>
-    Также страница пытается автоматически подгрузить <b>Плеер 2 / Плеер 3</b> через прокси.
+  <div class="hint">
+    Как открыть на iPhone: убедитесь, что iPhone и ПК в одной Wi-Fi сети, запустите <code>server.py</code> на ПК и откройте в Safari адрес из консоли сервера (например, <code>http://192.168.1.50:8080/watch.html</code>).<br>
+    Если файл в формате <code>.mkv</code> или со звуком AC3/DTS и Safari не даёт звук или картинку — откройте эту же ссылку в приложении <b>VLC</b> или <b>Infuse</b> на iPhone.
   </div>
 
   <div class="console-box">
     <div class="console-header">
-      <span class="console-title">Консоль событий и запросов</span>
+      <span class="console-title">Консоль событий</span>
       <div class="console-actions">
         <button type="button" onclick="copyLogs()" id="copyBtn">Копировать</button>
         <button type="button" onclick="clearLogs()">Очистить</button>
-        <button type="button" onclick="toggleConsole()" id="toggleConsoleBtn">Скрыть</button>
+        <button type="button" onclick="toggleConsole()" id="toggleBtn">Скрыть</button>
       </div>
     </div>
     <div id="consoleOutput" class="console-output"></div>
   </div>
 
   <script>
-    const statusEl = document.getElementById('status');
-    const buttonsEl = document.getElementById('playerButtons');
-    const movieIdLabel = document.getElementById('movieIdLabel');
-    const consoleOutput = document.getElementById('consoleOutput');
-    const toggleConsoleBtn = document.getElementById('toggleConsoleBtn');
-    const copyBtn = document.getElementById('copyBtn');
+    const fileSelect = document.getElementById("fileSelect");
+    const manualPath = document.getElementById("manualPath");
+    const videoPlayer = document.getElementById("videoPlayer");
+    const currentFileLabel = document.getElementById("currentFileLabel");
+    const consoleOutput = document.getElementById("consoleOutput");
+    const toggleBtn = document.getElementById("toggleBtn");
+    const copyBtn = document.getElementById("copyBtn");
+    const logs = [];
 
-    let currentSrc = '';
-    const logEntries = [];
-
-    function formatTime() {
-      const now = new Date();
-      return now.toTimeString().split(' ')[0] + '.' + String(now.getMilliseconds()).padStart(3, '0');
-    }
-
-    function appendLog(type, message) {
-      const line = `[${formatTime()}] [${type.toUpperCase()}] ${message}`;
-      logEntries.push(line);
-
-      const div = document.createElement('div');
-      if (type === 'warn') div.className = 'log-warn';
-      else if (type === 'err') div.className = 'log-err';
-      else if (type === 'req') div.className = 'log-req';
+    function log(level, msg) {
+      const t = new Date().toTimeString().split(" ")[0] + "." + String(new Date().getMilliseconds()).padStart(3, "0");
+      const line = `[${t}] [${level.toUpperCase()}] ${msg}`;
+      logs.push(line);
+      const div = document.createElement("div");
+      if (level === "err") div.className = "err";
+      else if (level === "req") div.className = "req";
+      else if (level === "warn") div.className = "warn";
       div.textContent = line;
-
       consoleOutput.appendChild(div);
       consoleOutput.scrollTop = consoleOutput.scrollHeight;
     }
 
     function toggleConsole() {
-      const isHidden = consoleOutput.classList.toggle('hidden');
-      toggleConsoleBtn.textContent = isHidden ? 'Показать' : 'Скрыть';
-      appendLog('info', isHidden ? 'Консоль скрыта' : 'Консоль открыта');
+      const hidden = consoleOutput.classList.toggle("hidden");
+      toggleBtn.textContent = hidden ? "Показать" : "Скрыть";
     }
 
     function clearLogs() {
-      logEntries.length = 0;
-      consoleOutput.innerHTML = '';
-      appendLog('info', 'Лог очищен');
+      logs.length = 0;
+      consoleOutput.innerHTML = "";
     }
 
     async function copyLogs() {
-      const text = logEntries.join('\n');
+      const text = logs.join("
+");
       if (!text) return;
-
       try {
         await navigator.clipboard.writeText(text);
-        const prev = copyBtn.textContent;
-        copyBtn.textContent = 'Скопировано';
-        setTimeout(() => { copyBtn.textContent = prev; }, 1500);
       } catch {
-        const ta = document.createElement('textarea');
+        const ta = document.createElement("textarea");
         ta.value = text;
         document.body.appendChild(ta);
         ta.select();
-        document.execCommand('copy');
+        document.execCommand("copy");
         document.body.removeChild(ta);
-        const prev = copyBtn.textContent;
-        copyBtn.textContent = 'Скопировано';
-        setTimeout(() => { copyBtn.textContent = prev; }, 1500);
       }
+      const prev = copyBtn.textContent;
+      copyBtn.textContent = "Скопировано";
+      setTimeout(() => { copyBtn.textContent = prev; }, 1500);
     }
 
-    window.addEventListener('error', (e) => {
-      appendLog('err', `Ошибка страницы: ${e.message} (${e.filename || 'inline'}:${e.lineno || 0})`);
-    });
-
-    window.addEventListener('unhandledrejection', (e) => {
-      appendLog('err', `Необработанный промис: ${e.reason?.message || e.reason || 'неизвестно'}`);
-    });
-
-    function createIframe(src) {
-      const container = document.getElementById('playerContainer');
-      const useSandbox = document.getElementById('sandboxToggle').checked;
-      const sandboxValue = 'allow-scripts allow-same-origin allow-presentation';
-      currentSrc = src;
-
-      appendLog('req', `Загрузка iframe: ${src} | sandbox=${useSandbox ? `"${sandboxValue}"` : 'ВЫКЛ'}`);
-
-      const iframe = document.createElement('iframe');
-      iframe.id = 'videoFrame';
-      iframe.setAttribute('allow', 'autoplay; fullscreen; picture-in-picture');
-      iframe.setAttribute('allowfullscreen', '');
-      iframe.setAttribute('referrerpolicy', 'no-referrer');
-
-      if (useSandbox) {
-        iframe.setAttribute('sandbox', sandboxValue);
-      }
-
-      iframe.addEventListener('load', () => {
-        appendLog('info', `Событие load для iframe: ${src}`);
+    function playUrl(url, label) {
+      if (!url) return;
+      log("req", `Подключение потока: ${url}`);
+      currentFileLabel.textContent = `Файл: ${label}`;
+      videoPlayer.src = url;
+      videoPlayer.load();
+      videoPlayer.play().catch(err => {
+        log("warn", `Автовоспроизведение требует нажатия Play на экране: ${err.message}`);
       });
-
-      iframe.src = src;
-      container.innerHTML = '';
-      container.appendChild(iframe);
     }
 
-    function toggleSandbox() {
-      const checked = document.getElementById('sandboxToggle').checked;
-      appendLog('warn', `Переключена песочница: ${checked ? 'ВКЛ' : 'ВЫКЛ'}`);
-      if (currentSrc) {
-        createIframe(currentSrc);
-      }
+    function playSelected() {
+      const opt = fileSelect.options[fileSelect.selectedIndex];
+      if (!opt || !opt.value) return;
+      playUrl(opt.value, opt.textContent);
     }
 
-    function addPlayerButton(label, url, isActive = false) {
-      const btn = document.createElement('button');
-      btn.textContent = label;
-      if (isActive) btn.classList.add('active');
-      btn.onclick = () => {
-        document.querySelectorAll('#playerButtons button').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        appendLog('info', `Выбрана вкладка плеера: "${label}"`);
-        createIframe(url);
-      };
-      buttonsEl.appendChild(btn);
-    }
-
-    async function parseUrl() {
-      const url = document.getElementById('urlInput').value.trim();
-      if (!url) {
-        appendLog('warn', 'Пустая ссылка — разбор отменён');
+    function playManual() {
+      const raw = manualPath.value.trim().replace(/^\/+|\+/g, "").replace(/\/g, "/");
+      if (!raw) {
+        log("warn", "Введите имя файла");
         return;
       }
+      const encoded = "/" + raw.split("/").map(encodeURIComponent).join("/");
+      playUrl(encoded, raw);
+    }
 
-      buttonsEl.innerHTML = '';
-      statusEl.textContent = '';
-      appendLog('info', `Разбор ссылки: ${url}`);
-
-      const idMatch = url.match(/\/(\d+)[_-]/);
-      const players = [];
-
-      if (idMatch) {
-        const id = idMatch[1];
-        movieIdLabel.textContent = `ID фильма: ${id}`;
-        appendLog('info', `Извлечён ID фильма: ${id}`);
-        players.push({ label: 'Плеер 1', url: `https://api.synchroncode.com/embed/movie/${id}` });
-        players.push({ label: 'Трейлер', url: `https://api.synchroncode.com/embed/trailer/${id}?number=1` });
-
-        players.forEach((p, idx) => addPlayerButton(p.label, p.url, idx === 0));
-        createIframe(players[0].url);
-        statusEl.textContent = 'Плеер 1 запущен. Ищу остальные плееры (Плеер 2, 3)...';
-      } else {
-        movieIdLabel.textContent = '';
-        appendLog('warn', 'Числовой ID вида /12345_ по шаблону не найден');
-        statusEl.textContent = 'ID в ссылке не найден. Пробую загрузить страницу...';
-      }
-
-      const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`;
-      appendLog('req', `GET (fetch через прокси): ${proxyUrl}`);
-
+    async function loadFileList() {
+      log("req", "Запрос списка видеофайлов: /api/files");
       try {
-        const res = await fetch(proxyUrl);
-        appendLog('info', `Ответ прокси: HTTP ${res.status} (${res.ok ? 'OK' : 'ошибка'})`);
+        const res = await fetch("/api/files");
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const html = await res.text();
-        appendLog('info', `Получено символов HTML: ${html.length}`);
+        const files = await res.json();
+        log("info", `Найдено видеофайлов в D:\Games: ${files.length}`);
 
-        const parser = new DOMParser();
-        const doc = parser.parseFromString(html, 'text/html');
-        const iframes = doc.querySelectorAll('iframe');
-        appendLog('info', `Найдено тегов <iframe> в HTML: ${iframes.length}`);
-
-        let addedCount = 0;
-        iframes.forEach((ifr) => {
-          const src = ifr.getAttribute('src');
-          if (!src || !src.startsWith('http')) return;
-          if (players.some(p => p.url === src)) {
-            appendLog('info', `Пропущен дубликат плеера: ${src}`);
-            return;
-          }
-
-          let name = `Плеер ${players.length + 1}`;
-          if (src.includes('ashdi.vip')) name = 'Плеер (Укр. ashdi)';
-          else if (src.includes('videobalanser')) name = 'Плеер (videobalanser)';
-          else if (src.includes('trailer')) name = 'Трейлер';
-
-          players.push({ label: name, url: src });
-          addPlayerButton(name, src, players.length === 1);
-          appendLog('info', `Добавлен плеер "${name}": ${src}`);
-          addedCount++;
-        });
-
-        if (addedCount > 0) {
-          statusEl.textContent = `Найдено дополнительных плееров: ${addedCount}`;
-          if (!idMatch && players.length > 0) {
-            createIframe(players[0].url);
-          }
-        } else {
-          statusEl.textContent = idMatch
-            ? 'Готово (работает по ID из ссылки).'
-            : 'Плееры на странице не найдены.';
+        fileSelect.innerHTML = "";
+        if (!files.length) {
+          const emptyOpt = document.createElement("option");
+          emptyOpt.value = "";
+          emptyOpt.textContent = "Видеофайлы в D:\Games не найдены";
+          fileSelect.appendChild(emptyOpt);
+          return;
         }
+
+        const placeholder = document.createElement("option");
+        placeholder.value = "";
+        placeholder.textContent = "-- Выберите фильм из списка --";
+        fileSelect.appendChild(placeholder);
+
+        files.forEach((f, idx) => {
+          const opt = document.createElement("option");
+          opt.value = f.url;
+          opt.textContent = `${f.name} (${f.size_mb} МБ)`;
+          fileSelect.appendChild(opt);
+          if (idx === 0) {
+            opt.selected = true;
+            playUrl(f.url, opt.textContent);
+          }
+        });
       } catch (e) {
-        appendLog('err', `Ошибка запроса через прокси: ${e.message || e}`);
-        statusEl.textContent = idMatch
-          ? 'Работает Плеер 1 и Трейлер (остальные не подгрузились из-за ограничений сайта).'
-          : 'Не удалось загрузить страницу через прокси.';
+        log("err", `Не удалось получить список файлов: ${e.message}`);
+        fileSelect.innerHTML = '<option value="">Ошибка загрузки списка (можно ввести имя вручную)</option>';
       }
     }
 
-    appendLog('info', `User-Agent: ${navigator.userAgent}`);
-    parseUrl();
+    videoPlayer.addEventListener("loadedmetadata", () => {
+      log("info", `Метаданные загружены (${videoPlayer.videoWidth}x${videoPlayer.videoHeight}, длительность ${Math.round(videoPlayer.duration || 0)} сек)`);
+    });
+
+    videoPlayer.addEventListener("error", () => {
+      const mediaErr = videoPlayer.error;
+      log("err", `Ошибка воспроизведения видео (код ${mediaErr ? mediaErr.code : "?"}). Если формат .mkv или звук AC3/DTS, откройте ссылку в VLC/Infuse.`);
+    });
+
+    log("info", `Устройство: ${navigator.userAgent}`);
+    loadFileList();
   </script>
 </body>
 </html>
